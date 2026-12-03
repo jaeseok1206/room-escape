@@ -44,6 +44,7 @@ function setScore(v) {
   $('#score').value = v;
   $('#score').dataset.set = '1';
   $('#score-out').textContent = v;
+  $('#stars').setAttribute('aria-valuenow', v);
   $('#stars-fg').style.setProperty('--clip', `${100 - v * 10}%`);
 }
 function clearScore() {
@@ -52,7 +53,19 @@ function clearScore() {
   $('#score-out').textContent = '–';
   $('#stars-fg').style.setProperty('--clip', '100%');
 }
-$('#score').addEventListener('input', e => setScore(+e.target.value));
+// 별 10개: 별 하나 = 1점, 별의 왼쪽 절반 = 0.5점. 탭 또는 드래그
+function scoreAt(e) {
+  const r = $('#stars').getBoundingClientRect();
+  const x = Math.min(Math.max(e.clientX - r.left, 0), r.width - 0.01);
+  return Math.max(0.5, Math.ceil(x / r.width * 20) / 2);
+}
+$('#stars').addEventListener('pointerdown', e => {
+  $('#stars').setPointerCapture(e.pointerId);
+  setScore(scoreAt(e));
+});
+$('#stars').addEventListener('pointermove', e => {
+  if ($('#stars').hasPointerCapture(e.pointerId)) setScore(scoreAt(e));
+});
 document.querySelectorAll('.step').forEach(b =>
   b.addEventListener('click', () => setScore(+$('#score').value + +b.dataset.step)));
 
@@ -424,4 +437,4 @@ $('#file-import').addEventListener('change', async e => {
 await store.init();
 resetForm();
 updateCount();
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+

@@ -51,16 +51,16 @@
           </div>
 
           <div class="field">만족도
-            <div class="rating">
-              <button type="button" class="step" data-step="-0.5" aria-label="0.5점 내리기">−</button>
-              <div class="stars" id="stars">
-                <div class="stars-bg"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
-                <div class="stars-fg" id="stars-fg"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
-                <input type="range" id="score" name="score" min="0" max="10" step="0.5" value="0" aria-label="만족도">
-              </div>
-              <button type="button" class="step" data-step="0.5" aria-label="0.5점 올리기">+</button>
-              <output id="score-out">–</output>
+            <div class="stars" id="stars" role="slider" aria-label="만족도" aria-valuemin="0" aria-valuemax="10">
+              <div class="stars-bg"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+              <div class="stars-fg" id="stars-fg"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
             </div>
+            <div class="rating-ctl">
+              <button type="button" class="step" data-step="-0.5" aria-label="0.5점 내리기">−</button>
+              <output id="score-out">–</output>
+              <button type="button" class="step" data-step="0.5" aria-label="0.5점 올리기">+</button>
+            </div>
+            <input type="hidden" id="score" name="score" value="0">
           </div>
 
           <div class="row">
@@ -138,6 +138,16 @@
   <div id="toast" class="toast hidden"></div>
   <div id="loading" class="loading hidden"><div class="spinner"></div><p id="loading-text">캡처 읽는 중…</p></div>
 
+  <script>
+    if ('serviceWorker' in navigator) {
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !reloaded) { reloaded = true; location.reload(); }
+      });
+      navigator.serviceWorker.register('sw.js');
+    }
+  </script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
