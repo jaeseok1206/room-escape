@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#12141c">
+  <title>방탈출 일지</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <h1 id="title">방탈출 일지</h1>
+      <span id="count"></span>
+      <button id="btn-settings" class="icon-btn" aria-label="설정">⚙</button>
+    </header>
+
+    <main>
+      <!-- 입력 -->
+      <section id="view-input" class="view">
+        <button id="btn-capture" class="capture">
+          <span class="capture-icon">📷</span>
+          <span><b>전국방탈출 캡처로 채우기</b><small>폰 안에서 글자를 읽어 테마·매장을 채워요 (무료)</small></span>
+        </button>
+        <input id="file-capture" type="file" accept="image/*" hidden>
+        <div id="ocr" class="ocr hidden">
+          <div class="ocr-head">인식된 글자 · 탭하면 <b id="ocr-target">테마명</b>에 입력
+            <button type="button" id="ocr-close" class="icon-btn" aria-label="닫기">✕</button></div>
+          <div id="ocr-chips" class="ocr-chips"></div>
+        </div>
+
+        <form id="form" autocomplete="off">
+          <div class="form-head">
+            <span id="form-seq" class="seq-badge"></span>
+            <span id="revisit-badge" class="revisit-badge hidden"></span>
+          </div>
+
+          <label class="field">테마명
+            <input name="theme" required placeholder="예) 사요나라, 세이코!">
+          </label>
+          <div class="row">
+            <label class="field">광역<input name="wide" list="dl-wide" placeholder="서울"></label>
+            <label class="field">지역<input name="area" list="dl-area" placeholder="홍대"></label>
+          </div>
+          <div class="row">
+            <label class="field">체인명<input name="chain" list="dl-chain" placeholder="키이스케이프"></label>
+            <label class="field">매장명<input name="branch" list="dl-branch" placeholder="홍대점"></label>
+          </div>
+
+          <div class="field">만족도
+            <div class="rating">
+              <button type="button" class="step" data-step="-0.5" aria-label="0.5점 내리기">−</button>
+              <div class="stars" id="stars">
+                <div class="stars-bg"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+                <div class="stars-fg" id="stars-fg"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+                <input type="range" id="score" name="score" min="0" max="10" step="0.5" value="0" aria-label="만족도">
+              </div>
+              <button type="button" class="step" data-step="0.5" aria-label="0.5점 올리기">+</button>
+              <output id="score-out">–</output>
+            </div>
+          </div>
+
+          <div class="row">
+            <label class="field">방문년월<input name="visited" type="month" required></label>
+            <div class="field">탈출여부
+              <div class="chips" id="result-chips">
+                <button type="button" data-v="O">O</button>
+                <button type="button" data-v="X">X</button>
+                <button type="button" data-v="XO" class="sub">XO</button>
+                <button type="button" data-v="OO" class="sub">OO</button>
+                <button type="button" data-v="XX" class="sub">XX</button>
+              </div>
+            </div>
+          </div>
+
+          <label class="field">한줄 후기
+            <textarea name="review" rows="3" placeholder="이 테마를 한 줄로 남긴다면?"></textarea>
+          </label>
+          <label class="check"><input type="checkbox" name="revisit"> 재방문 기록</label>
+
+          <div class="form-actions">
+            <button type="button" id="btn-delete" class="danger hidden">삭제</button>
+            <button type="button" id="btn-reset" class="ghost">새로 쓰기</button>
+            <button type="submit" class="primary" id="btn-save">저장</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 조회 -->
+      <section id="view-list" class="view hidden">
+        <div class="list-tools">
+          <input id="q" type="search" placeholder="테마·매장·후기 검색">
+          <button id="btn-filter" class="ghost">필터<span id="filter-n"></span></button>
+        </div>
+        <div id="filters" class="filters hidden">
+          <label>광역<select id="f-wide"></select></label>
+          <label>지역<select id="f-area"></select></label>
+          <label>체인<select id="f-chain"></select></label>
+          <label>만족도<select id="f-score"></select></label>
+          <label>연도<span class="range"><select id="f-from"></select>~<select id="f-to"></select></span></label>
+          <label>탈출<select id="f-result">
+            <option value="">전체</option><option value="o">성공</option><option value="x">실패</option>
+          </select></label>
+          <label class="check"><input type="checkbox" id="f-norevisit"> 재방문 숨기기</label>
+          <button id="btn-clear" class="ghost">초기화</button>
+        </div>
+        <div id="summary" class="summary"></div>
+        <div class="table-wrap">
+          <table id="table">
+            <thead><tr id="thead"></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <nav id="tabs">
+      <button data-tab="input" class="active"><span>✎</span>입력</button>
+      <button data-tab="list"><span>☰</span>조회</button>
+    </nav>
+  </div>
+
+  <datalist id="dl-wide"></datalist>
+  <datalist id="dl-area"></datalist>
+  <datalist id="dl-chain"></datalist>
+  <datalist id="dl-branch"></datalist>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2>설정</h2>
+      <h3>백업</h3>
+      <p id="backup-info" class="muted"></p>
+      <div class="btn-col">
+        <button id="btn-export-json">JSON 백업 내보내기</button>
+        <button id="btn-export-csv">엑셀(CSV)로 내보내기</button>
+        <button id="btn-import" class="ghost">JSON 백업 불러오기</button>
+        <input id="file-import" type="file" accept="application/json,.json" hidden>
+      </div>
+      <div class="form-actions"><button id="btn-close" class="primary">닫기</button></div>
+    </div>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+  <div id="loading" class="loading hidden"><div class="spinner"></div><p id="loading-text">캡처 읽는 중…</p></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
