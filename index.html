@@ -66,20 +66,13 @@
           <div class="row">
             <label class="field">방문년월<input name="visited" type="month" required></label>
             <div class="field">탈출여부
-              <div class="chips" id="result-chips">
-                <button type="button" data-v="O">O</button>
-                <button type="button" data-v="X">X</button>
-                <button type="button" data-v="XO" class="sub">XO</button>
-                <button type="button" data-v="OO" class="sub">OO</button>
-                <button type="button" data-v="XX" class="sub">XX</button>
-              </div>
+              <div id="visits" class="visits"></div>
             </div>
           </div>
 
           <label class="field">한줄 후기
             <textarea name="review" rows="3" placeholder="이 테마를 한 줄로 남긴다면?"></textarea>
           </label>
-          <label class="check"><input type="checkbox" name="revisit"> 재방문 기록</label>
 
           <div class="form-actions">
             <button type="button" id="btn-delete" class="danger hidden">삭제</button>
@@ -104,7 +97,7 @@
           <label>탈출<select id="f-result">
             <option value="">전체</option><option value="o">성공</option><option value="x">실패</option>
           </select></label>
-          <label class="check"><input type="checkbox" id="f-norevisit"> 재방문 숨기기</label>
+          <label class="check"><input type="checkbox" id="f-multi"> 2회 이상 방문만</label>
           <button id="btn-clear" class="ghost">초기화</button>
         </div>
         <div id="summary" class="summary"></div>

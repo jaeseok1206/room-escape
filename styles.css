@@ -69,10 +69,13 @@ textarea { resize: vertical; }
 .stars input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
 #score-out { min-width: 42px; text-align: right; font-size: 22px; font-weight: 700; color: var(--accent); }
 
-.chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.chips button { min-width: 44px; padding: 10px 0; font-weight: 700; flex: 1; }
-.chips button.sub { font-size: 13px; color: var(--muted); }
-.chips button.on { background: var(--accent); color: var(--accent-ink); }
+.visits { display: flex; flex-direction: column; gap: 6px; }
+.visit { display: flex; align-items: center; gap: 8px; }
+.visit-n { font-size: 12px; color: var(--muted); min-width: 34px; }
+.seg { display: flex; gap: 6px; flex: 1; }
+.seg button { flex: 1; padding: 10px 0; font-weight: 700; }
+.seg button[data-v="O"].on { background: var(--ok); color: #06140d; }
+.seg button[data-v="X"].on { background: var(--bad); color: #1a0606; }
 
 .form-actions { display: flex; gap: 8px; margin-top: 6px; }
 .form-actions .primary { flex: 1; }
@@ -107,14 +110,15 @@ th:nth-child(1), td:nth-child(1) { position: sticky; left: 0; z-index: 1; width:
 th:nth-child(2), td:nth-child(2) { position: sticky; left: 44px; z-index: 1; max-width: 150px; overflow: hidden;
   text-overflow: ellipsis; border-right: 1px solid var(--line); font-weight: 600; }
 th:nth-child(1), th:nth-child(2) { z-index: 3; }
-td.review { white-space: normal; min-width: 260px; color: #c9cddb; }
+td.review { white-space: normal; min-width: 220px; max-width: 320px; color: #c9cddb; }
 td.num { text-align: right; font-variant-numeric: tabular-nums; }
 td.score { font-weight: 700; }
 td.s-hi { color: var(--accent); }
 td.s-lo { color: var(--muted); }
-td.r-o { color: var(--ok); font-weight: 700; }
-td.r-x { color: var(--bad); font-weight: 700; }
-tr.revisit td:nth-child(2)::after { content: ' ↺'; color: #b9b2ff; }
+td.res { font-weight: 700; letter-spacing: 1px; }
+.r-o { color: var(--ok); }
+.r-x { color: var(--bad); }
+tr.multi td:nth-child(2)::after { content: ' ↺'; color: #b9b2ff; }
 tbody tr:active td { background: var(--panel2); }
 .empty { padding: 40px; text-align: center; color: var(--muted); }
 

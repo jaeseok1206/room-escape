@@ -1,20 +1,26 @@
 // 데이터 모델 + 저장 (localStorage) + 백업
-// 순번(seq) = 누적 방문 횟수. 기존 결번(16, 50, 80, 99, 102)은 이전 테마 재방문 기록.
+// 한 테마 = 한 행. result 는 방문마다 O/X 한 글자씩 (예: 'XO' = 1회차 실패, 2회차 성공).
+// 순번(seq) = 그 테마를 처음 방문했을 때의 누적 방문 횟수. 총 방문 수 = result 글자 수의 합.
+// (원본 엑셀 결번 16, 50, 80, 99, 102 = 2회 방문 테마들의 두 번째 방문 회차)
 const KEY = 'room-escape:records:v1';
 const META_KEY = 'room-escape:meta:v1';
 
+// 엑셀 원본 컬럼 순서 (CSV 내보내기)
 export const COLUMNS = [
   ['seq', '순번'], ['theme', '테마명'], ['wide', '광역'], ['area', '지역'],
   ['chain', '체인명'], ['branch', '매장명'], ['score', '만족도'],
   ['visited', '방문년월'], ['result', '탈출여부'], ['review', '한줄 후기'],
 ];
+// 조회 화면 컬럼 순서
+export const VIEW_COLUMNS = ['seq', 'theme', 'score', 'review', 'wide', 'area', 'chain', 'branch', 'visited', 'result']
+  .map(k => COLUMNS.find(c => c[0] === k));
 
 let records = [];
 
 export async function init() {
   const raw = localStorage.getItem(KEY);
   if (raw) {
-    try { records = JSON.parse(raw); return; } catch { /* 손상 시 시드로 */ }
+    try { records = migrate(JSON.parse(raw)); persist(); return; } catch { /* 손상 시 시드로 */ }
   }
   const res = await fetch('data/seed.json');
   records = await res.json();
@@ -22,14 +28,27 @@ export async function init() {
   setMeta({ backupCount: records.length });
 }
 
+// 이전 버전: 재방문을 별도 행(revisit: true)으로 저장했음 → 첫 방문 행의 result 에 합침
+function migrate(list) {
+  const out = [];
+  for (const r of [...list].sort((a, b) => a.seq - b.seq)) {
+    const first = r.revisit && out.find(o => norm(o.theme) === norm(r.theme) && norm(o.chain) === norm(r.chain));
+    if (first) first.result += r.result || '';
+    else { const { revisit, ...rest } = r; out.push(rest); }
+  }
+  return out;
+}
+
 function persist() { localStorage.setItem(KEY, JSON.stringify(records)); }
 
 export const all = () => records;
-export const nextSeq = () => records.reduce((m, r) => Math.max(m, r.seq), 0) + 1;
+export const visitCount = r => (r.result || '').length || 1;
+export const totalVisits = () => records.reduce((s, r) => s + visitCount(r), 0);
+export const nextSeq = () => totalVisits() + 1;
 export const get = id => records.find(r => r.id === id);
 
 const norm = s => (s || '').replace(/\s+/g, '').toLowerCase();
-// 같은 테마 + 같은 체인의 이전 기록 (재방문 판단)
+// 같은 테마(+ 같은 체인)의 기존 기록 → 재방문
 export function findPrevious(theme, chain, exceptId) {
   if (!theme) return null;
   return records.find(r => r.id !== exceptId && norm(r.theme) === norm(theme)
@@ -63,12 +82,13 @@ export function getMeta() {
 export function setMeta(patch) {
   localStorage.setItem(META_KEY, JSON.stringify({ ...getMeta(), ...patch }));
 }
-export const unbackedCount = () => Math.max(0, records.length - (getMeta().backupCount ?? 0));
-export const markBackedUp = () => setMeta({ backupCount: records.length, backupAt: Date.now() });
+// 백업 이후 변경 여부는 총 방문 수로 판단 (재방문은 행 수가 안 늘어남)
+export const unbackedCount = () => Math.max(0, totalVisits() - (getMeta().backupVisits ?? getMeta().backupCount ?? 0));
+export const markBackedUp = () => setMeta({ backupVisits: totalVisits(), backupAt: Date.now() });
 
 // ---------- 백업 ----------
 export function toJSON() {
-  return JSON.stringify({ app: 'room-escape', version: 1, exportedAt: new Date().toISOString(), records }, null, 1);
+  return JSON.stringify({ app: 'room-escape', version: 2, exportedAt: new Date().toISOString(), records }, null, 1);
 }
 
 export function importJSON(text) {
@@ -76,10 +96,10 @@ export function importJSON(text) {
   const list = Array.isArray(data) ? data : data.records;
   if (!Array.isArray(list) || !list.every(r => r && typeof r.seq === 'number' && r.theme))
     throw new Error('형식이 올바르지 않은 백업 파일');
-  records = list;
+  records = migrate(list);
   persist();
   markBackedUp();
-  return list.length;
+  return records.length;
 }
 
 export function toCSV() {
@@ -87,8 +107,7 @@ export function toCSV() {
     const s = String(v ?? '');
     return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
-  const head = COLUMNS.map(c => c[1]).concat('재방문').join(',');
-  const body = [...records].sort((a, b) => a.seq - b.seq)
-    .map(r => COLUMNS.map(([k]) => esc(r[k])).concat(r.revisit ? 'Y' : '').join(','));
+  const head = COLUMNS.map(c => c[1]).join(',');
+  const body = [...records].sort((a, b) => a.seq - b.seq).map(r => COLUMNS.map(([k]) => esc(r[k])).join(','));
   return '﻿' + [head, ...body].join('\r\n'); // BOM: 엑셀 한글 깨짐 방지
 }

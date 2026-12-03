@@ -1,5 +1,5 @@
 // 앱 셸 캐시: 캐시 우선 + 백그라운드 갱신. 배포 시 CACHE 버전을 올릴 것.
-const CACHE = 'room-escape-v3';
+const CACHE = 'room-escape-v4';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'store.js', 'ocr.js', 'data/seed.json',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png'];

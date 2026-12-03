@@ -5,9 +5,10 @@ const $ = s => document.querySelector(s);
 const form = $('#form');
 
 let editingId = null;   // 수정 중인 기록 id (null = 새 기록)
-let result = '';        // 탈출여부
+let revisitOf = null;   // 재방문으로 추가할 기존 기록 id
+let visits = [''];      // 회차별 탈출여부 'O' | 'X' | '' (미선택)
 let sort = { key: 'seq', dir: 'desc' };
-const filter = { wide: '', area: '', chain: '', score: '', from: '', to: '', result: '', norevisit: false };
+const filter = { wide: '', area: '', chain: '', score: '', from: '', to: '', result: '', multi: false };
 
 // ---------- 공통 ----------
 let toastTimer;
@@ -25,8 +26,7 @@ const thisMonth = () => new Date().toISOString().slice(0, 7);
 const escaped = r => (r || '').includes('O');
 
 function updateCount() {
-  const rows = store.all();
-  $('#count').textContent = `방문 ${store.nextSeq() - 1}회 · 테마 ${rows.filter(r => !r.revisit).length}개`;
+  $('#count').textContent = `방문 ${store.totalVisits()}회 · 테마 ${store.all().length}개`;
 }
 
 // ---------- 탭 ----------
@@ -56,12 +56,24 @@ $('#score').addEventListener('input', e => setScore(+e.target.value));
 document.querySelectorAll('.step').forEach(b =>
   b.addEventListener('click', () => setScore(+$('#score').value + +b.dataset.step)));
 
-function setResult(v) {
-  result = v;
-  document.querySelectorAll('#result-chips button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+// 탈출여부: 회차마다 O / X 하나씩. 여러 번 방문한 테마는 회차 줄이 늘어남
+function renderVisits() {
+  const multi = visits.length > 1;
+  $('#visits').innerHTML = visits.map((v, i) => `
+    <div class="visit">
+      ${multi ? `<span class="visit-n">${i + 1}회차</span>` : ''}
+      <div class="seg">
+        <button type="button" data-i="${i}" data-v="O" class="${v === 'O' ? 'on' : ''}">O</button>
+        <button type="button" data-i="${i}" data-v="X" class="${v === 'X' ? 'on' : ''}">X</button>
+      </div>
+    </div>`).join('');
 }
-document.querySelectorAll('#result-chips button').forEach(b =>
-  b.addEventListener('click', () => setResult(result === b.dataset.v ? '' : b.dataset.v)));
+$('#visits').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b) return;
+  visits[+b.dataset.i] = visits[+b.dataset.i] === b.dataset.v ? '' : b.dataset.v;
+  renderVisits();
+});
 
 function fillDatalists() {
   const f = form.elements;
@@ -85,18 +97,31 @@ function autofillPlace() {
   if (hit) { f.wide.value ||= hit.wide; f.area.value ||= hit.area; }
 }
 
-// 재방문 감지
+// 재방문 감지: 새 기록을 쓰다가 이미 있는 테마면 그 기록에 회차를 추가하는 모드로 전환
 function checkRevisit() {
+  if (editingId) return;
   const f = form.elements;
-  const prev = store.findPrevious(f.theme.value.trim(), f.chain.value.trim(), editingId);
+  const prev = store.findPrevious(f.theme.value.trim(), f.chain.value.trim());
   const badge = $('#revisit-badge');
-  if (prev) {
-    badge.textContent = `↺ 재방문 · 이전 #${prev.seq} ${prev.visited} ${prev.score}점`;
+  if (prev && prev.id !== revisitOf) {
+    revisitOf = prev.id;
+    // 기존 기록 내용을 불러오고, 이번 회차 탈출여부만 새로 고르게
+    for (const k of ['wide', 'area', 'chain', 'branch', 'review']) f[k].value = prev[k] || f[k].value;
+    f.visited.value = dotToMonth(prev.visited) || f.visited.value;
+    setScore(prev.score);
+    visits = [...(prev.result || ''), ''];
+    renderVisits();
+    const n = visits.length;
+    badge.textContent = `↺ 재방문 · ${n}회차`;
     badge.classList.remove('hidden');
-    if (!editingId) f.revisit.checked = true;
-  } else {
+    $('#form-seq').textContent = `#${prev.seq}`;
+    toast(`이미 기록한 테마예요. ${n}회차 탈출여부를 골라 주세요`, 3000);
+  } else if (!prev && revisitOf) {
+    revisitOf = null;
+    visits = [''];
+    renderVisits();
     badge.classList.add('hidden');
-    if (!editingId) f.revisit.checked = false;
+    $('#form-seq').textContent = `#${store.nextSeq()} 새 기록`;
   }
 }
 form.elements.theme.addEventListener('change', checkRevisit);
@@ -104,10 +129,12 @@ form.elements.chain.addEventListener('change', checkRevisit);
 
 function resetForm() {
   editingId = null;
+  revisitOf = null;
   form.reset();
   form.elements.visited.value = thisMonth();
   clearScore();
-  setResult('');
+  visits = [''];
+  renderVisits();
   $('#form-seq').textContent = `#${store.nextSeq()} 새 기록`;
   $('#revisit-badge').classList.add('hidden');
   $('#btn-delete').classList.add('hidden');
@@ -120,16 +147,19 @@ function editRecord(id) {
   const r = store.get(id);
   if (!r) return;
   editingId = id;
+  revisitOf = null;
   const f = form.elements;
   for (const k of ['theme', 'wide', 'area', 'chain', 'branch', 'review']) f[k].value = r[k] || '';
   f.visited.value = dotToMonth(r.visited);
-  f.revisit.checked = !!r.revisit;
   setScore(r.score);
-  setResult(r.result);
+  visits = [...(r.result || '')];
+  if (!visits.length) visits = [''];
+  renderVisits();
   $('#form-seq').textContent = `#${r.seq} 수정 중`;
+  $('#revisit-badge').classList.add('hidden');
   $('#btn-delete').classList.remove('hidden');
   $('#btn-reset').textContent = '취소';
-  checkRevisit();
+  $('#ocr').classList.add('hidden');
   fillDatalists();
   showTab('input');
   $('#view-input').scrollTop = 0;
@@ -139,18 +169,22 @@ form.addEventListener('submit', e => {
   e.preventDefault();
   const f = form.elements;
   if (!$('#score').dataset.set) return toast('만족도를 매겨 주세요');
-  if (!result) return toast('탈출여부를 선택해 주세요');
-  const base = editingId ? store.get(editingId) : {};
+  const empty = visits.indexOf('');
+  if (empty >= 0) return toast(visits.length > 1 ? `${empty + 1}회차 탈출여부를 골라 주세요` : '탈출여부를 골라 주세요');
+  const targetId = editingId || revisitOf;
+  const base = targetId ? store.get(targetId) : {};
   const rec = {
     ...base,
     theme: f.theme.value.trim(), wide: f.wide.value.trim(), area: f.area.value.trim(),
     chain: f.chain.value.trim(), branch: f.branch.value.trim(),
-    score: +$('#score').value, visited: monthToDot(f.visited.value), result,
-    review: f.review.value.trim(), revisit: f.revisit.checked,
+    score: +$('#score').value, visited: monthToDot(f.visited.value), result: visits.join(''),
+    review: f.review.value.trim(),
   };
   const saved = store.save(rec);
-  toast(editingId ? `#${saved.seq} 수정됨` : `${saved.seq}번째 방탈출 저장됨 🎉`);
   const wasEdit = !!editingId;
+  toast(wasEdit ? `#${saved.seq} 수정됨`
+    : revisitOf ? `#${saved.seq} ${saved.theme} ${visits.length}회차 방문 추가됨 · 총 ${store.totalVisits()}번째 방탈출 🎉`
+    : `${saved.seq}번째 방탈출 저장됨 🎉`, 3000);
   resetForm();
   updateCount();
   if (wasEdit) showTab('list');
@@ -218,7 +252,7 @@ $('#ocr-close').addEventListener('click', () => $('#ocr').classList.add('hidden'
 
 // ---------- 조회 ----------
 const SORTABLE = ['seq', 'theme', 'score', 'visited', 'chain', 'wide'];
-$('#thead').innerHTML = store.COLUMNS.map(([k, label]) =>
+$('#thead').innerHTML = store.VIEW_COLUMNS.map(([k, label]) =>
   `<th data-k="${k}" class="${SORTABLE.includes(k) ? 'sortable' : ''}">${label}</th>`).join('');
 $('#thead').addEventListener('click', e => {
   const k = e.target.dataset?.k;
@@ -256,13 +290,13 @@ bindFilter('#f-score', 'score');
 bindFilter('#f-from', 'from');
 bindFilter('#f-to', 'to');
 bindFilter('#f-result', 'result');
-bindFilter('#f-norevisit', 'norevisit');
+bindFilter('#f-multi', 'multi');
 $('#q').addEventListener('input', () => renderList());
 $('#btn-filter').addEventListener('click', () => $('#filters').classList.toggle('hidden'));
 $('#btn-clear').addEventListener('click', () => {
-  Object.assign(filter, { wide: '', area: '', chain: '', score: '', from: '', to: '', result: '', norevisit: false });
+  Object.assign(filter, { wide: '', area: '', chain: '', score: '', from: '', to: '', result: '', multi: false });
   $('#f-result').value = '';
-  $('#f-norevisit').checked = false;
+  $('#f-multi').checked = false;
   $('#q').value = '';
   buildFilters();
   renderList();
@@ -280,7 +314,7 @@ function filtered() {
     if (filter.to && y > filter.to) return false;
     if (filter.result === 'o' && !escaped(r.result)) return false;
     if (filter.result === 'x' && escaped(r.result)) return false;
-    if (filter.norevisit && r.revisit) return false;
+    if (filter.multi && store.visitCount(r) < 2) return false;
     if (q && ![r.theme, r.chain, r.branch, r.area, r.review].some(v => (v || '').toLowerCase().includes(q))) return false;
     return true;
   });
@@ -297,7 +331,7 @@ function renderList() {
     return c * m || (b.seq - a.seq);
   });
 
-  const nActive = ['wide', 'area', 'chain', 'score', 'from', 'to', 'result'].filter(k => filter[k]).length + (filter.norevisit ? 1 : 0);
+  const nActive = ['wide', 'area', 'chain', 'score', 'from', 'to', 'result'].filter(k => filter[k]).length + (filter.multi ? 1 : 0);
   $('#filter-n').textContent = nActive || '';
   document.querySelectorAll('#thead th').forEach(th => {
     th.classList.remove('asc', 'desc');
@@ -305,8 +339,11 @@ function renderList() {
   });
 
   const avg = rows.length ? rows.reduce((s, r) => s + r.score, 0) / rows.length : 0;
-  const rate = rows.length ? Math.round(rows.filter(r => escaped(r.result)).length / rows.length * 100) : 0;
-  $('#summary').innerHTML = `<b>${rows.length}</b>건 · 평균 만족도 <b>${avg.toFixed(2)}</b> · 탈출률 <b>${rate}%</b>`;
+  // 탈출률은 방문 회차 기준 (XO = 2회 중 1회 성공)
+  const tries = rows.reduce((s, r) => s + (r.result || '').length, 0);
+  const wins = rows.reduce((s, r) => s + (r.result || '').split('O').length - 1, 0);
+  const rate = tries ? Math.round(wins / tries * 100) : 0;
+  $('#summary').innerHTML = `테마 <b>${rows.length}</b>개 · 방문 <b>${tries}</b>회 · 평균 만족도 <b>${avg.toFixed(2)}</b> · 탈출률 <b>${rate}%</b>`;
 
   if (!rows.length) {
     $('#tbody').innerHTML = `<tr><td colspan="10" class="empty">조건에 맞는 기록이 없어요</td></tr>`;
@@ -314,12 +351,19 @@ function renderList() {
   }
   $('#tbody').innerHTML = rows.map(r => {
     const sc = r.score >= 9 ? 's-hi' : r.score < 6 ? 's-lo' : '';
-    const rc = escaped(r.result) ? 'r-o' : 'r-x';
-    return `<tr data-id="${esc(r.id)}" class="${r.revisit ? 'revisit' : ''}">
-      <td class="num">${r.seq}</td><td title="${esc(r.theme)}">${esc(r.theme)}</td>
-      <td>${esc(r.wide)}</td><td>${esc(r.area)}</td><td>${esc(r.chain)}</td><td>${esc(r.branch)}</td>
-      <td class="num score ${sc}">${r.score}</td><td class="num">${esc(r.visited)}</td>
-      <td class="${rc}">${esc(r.result)}</td><td class="review">${esc(r.review)}</td></tr>`;
+    const res = [...(r.result || '')].map(c => `<span class="${c === 'O' ? 'r-o' : 'r-x'}">${esc(c)}</span>`).join('');
+    const cells = {
+      seq: `<td class="num">${r.seq}</td>`,
+      theme: `<td title="${esc(r.theme)}">${esc(r.theme)}</td>`,
+      score: `<td class="num score ${sc}">${r.score}</td>`,
+      review: `<td class="review">${esc(r.review)}</td>`,
+      wide: `<td>${esc(r.wide)}</td>`, area: `<td>${esc(r.area)}</td>`,
+      chain: `<td>${esc(r.chain)}</td>`, branch: `<td>${esc(r.branch)}</td>`,
+      visited: `<td class="num">${esc(r.visited)}</td>`,
+      result: `<td class="res">${res}</td>`,
+    };
+    return `<tr data-id="${esc(r.id)}" class="${store.visitCount(r) > 1 ? 'multi' : ''}">${
+      store.VIEW_COLUMNS.map(([k]) => cells[k]).join('')}</tr>`;
   }).join('');
 }
 $('#tbody').addEventListener('click', e => {

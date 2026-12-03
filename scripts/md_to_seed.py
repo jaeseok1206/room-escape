@@ -17,7 +17,6 @@ for line in src.read_text(encoding='utf-8').splitlines():
     r['seq'] = int(r['seq'])
     r['score'] = float(r['score'])
     r['id'] = f"s{r['seq']}"
-    r['revisit'] = False
     r['createdAt'] = 0
     rows.append(r)
 
